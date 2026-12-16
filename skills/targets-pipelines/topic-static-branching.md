@@ -199,12 +199,12 @@ library(tidyr)
 library(rlang)
 
 # Define parameter grid
-methods <- c("glm", "rf", "xgb")
+method_names <- c("glm", "rf", "xgb")
 datasets <- c("train", "validation", "test")
 
 values <- expand_grid(
-  method = syms(paste0("fit_", methods)),
-  method_name = methods,
+  method = syms(paste0("fit_", method_names)),
+  method_name = method_names,
   dataset = datasets
 )
 

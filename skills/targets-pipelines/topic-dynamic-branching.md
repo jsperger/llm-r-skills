@@ -219,8 +219,8 @@ For simulation studies:
 tar_rep(
   simulation,
   {
-    data <- simulate_data()
-    fit_model(data)
+    sim_data <- simulate_data()
+    fit_model(sim_data)
   },
   batches = 10,   # 10 dynamic branches
   reps = 100      # 100 reps per batch
@@ -263,20 +263,20 @@ Files require special handling because `format = "file"` treats all files as one
 # ❌ WRONG: Can't branch over file target directly
 list(
   tar_target(files, list.files("data/"), format = "file"),
-  tar_target(data, read_csv(files), pattern = map(files))
+  tar_target(records, read_csv(files), pattern = map(files))
 )
 
 # ✅ CORRECT: Create one file target per path
 list(
   tar_target(paths, list.files("data/", full.names = TRUE)),
   tar_target(files, paths, format = "file", pattern = map(paths)),
-  tar_target(data, read_csv(files), pattern = map(files))
+  tar_target(records, read_csv(files), pattern = map(files))
 )
 
 # ✅ SIMPLER: Use tar_files()
 list(
   tar_files(files, list.files("data/", full.names = TRUE)),
-  tar_target(data, read_csv(files), pattern = map(files))
+  tar_target(records, read_csv(files), pattern = map(files))
 )
 ```
 

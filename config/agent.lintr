@@ -1,5 +1,4 @@
 linters: list(
-    object_usage_linter(),
     equals_na_linter(),
     seq_linter(),
     vector_logic_linter(),

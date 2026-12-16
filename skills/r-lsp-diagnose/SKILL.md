@@ -1,11 +1,13 @@
 ---
+name: r-lsp-diagnose
 description: Diagnose R language server issues and suggest fixes
+disable-model-invocation: true
 allowed-tools: Read, Bash, Grep
 ---
 
 Test the R Language Server Protocol (LSP) setup and diagnose issues.
 
-Run the diagnostic harness: !`"$CLAUDE_PLUGIN_ROOT"/scripts/lsp-test-harness.sh`
+Run the diagnostic harness: !`"${CLAUDE_PLUGIN_ROOT}"/scripts/lsp-test-harness.sh`
 
 Based on the results:
 
@@ -50,7 +52,7 @@ If any test failed, ask the user whether to attempt automatic fixes. Only if the
 confirm, run this with the Bash tool (it installs R packages from CRAN):
 
 ```
-"$CLAUDE_PLUGIN_ROOT"/scripts/lsp-test-harness.sh --fix
+"${CLAUDE_PLUGIN_ROOT}"/scripts/lsp-test-harness.sh --fix
 ```
 
 After any fixes, suggest restarting Claude Code to reload the LSP.

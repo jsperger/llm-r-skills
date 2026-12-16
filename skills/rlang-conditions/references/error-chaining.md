@@ -114,10 +114,9 @@ with_step_context <- function(expr, step_name, call = caller_env()) {
 }
 
 process_pipeline <- function(data) {
-  data <- with_step_context(clean(data), "cleaning")
-  data <- with_step_context(transform(data), "transformation")
-  data <- with_step_context(validate(data), "validation")
-  data
+  cleaned <- with_step_context(clean(data), "cleaning")
+  transformed <- with_step_context(transform(cleaned), "transformation")
+  with_step_context(validate(transformed), "validation")
 }
 ```
 

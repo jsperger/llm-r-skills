@@ -7,7 +7,7 @@ description: >
   injection with !!/!!!/{{, symbol construction with sym()/syms(). Does NOT
   cover: data-mask programming patterns (tidy-evaluation), error handling
   (rlang-conditions), function design (designing-tidy-r-functions).
-dependencies: R>=4.3, rlang>=1.1.3
+compatibility: R>=4.3, rlang>=1.1.3
 ---
 
 # R Metaprogramming with rlang
@@ -90,7 +90,7 @@ g(foo = cyl, bar = 1 + 1)
 ### Types of Defused Expressions
 
 - **Calls**: `f(x, y)`, `1 + 1` - function invocations
-- **Symbols**: `x`, `df` - named object references
+- **Symbols**: `x`, `mtcars` - named object references
 - **Constants**: `1`, `"text"`, `NULL` - literal values
 
 ## Quosures
@@ -126,10 +126,10 @@ Without environment tracking, symbols might resolve to wrong objects when code c
 ### Quosure Operations
 
 ```r
-q <- enquo(x + 1)
+my_quo <- quo(x + 1)
 
-quo_get_expr(q)   # Extract expression: x + 1
-quo_get_env(q)    # Extract environment
+quo_get_expr(my_quo)   # Extract expression: x + 1
+quo_get_env(my_quo)    # Extract environment
 
 # Create quosure manually
 new_quosure(expr(x + 1), env = global_env())
@@ -165,13 +165,13 @@ Use `{{` when you simply need to forward an argument. Use `enquo()` + `!!` when 
 Injects a single expression:
 
 ```r
-var <- expr(cyl)
-mtcars |> dplyr::summarise(mean(!!var))
+cyl_expr <- expr(cyl)
+mtcars |> dplyr::summarise(mean(!!cyl_expr))
 #> Equivalent to: summarise(mean(cyl))
 
 # Inject a value to avoid name collisions
 x <- 100
-df |> dplyr::mutate(x = x / !!x)
+measurements |> dplyr::mutate(x = x / !!x)
 #> Uses column x divided by env value 100
 ```
 
@@ -210,12 +210,12 @@ inject(
 Convert strings to symbols:
 
 ```r
-var <- "cyl"
-sym(var)
+col_name <- "cyl"
+sym(col_name)
 #> cyl
 
-vars <- c("cyl", "am")
-syms(vars)
+col_names <- c("cyl", "am")
+syms(col_names)
 #> [[1]]
 #> cyl
 #> [[2]]
@@ -247,8 +247,8 @@ call("mean", sym("x"), na.rm = TRUE)
 #> mean(x, na.rm = TRUE)
 
 # With expr() and injection
-var <- sym("x")
-expr(mean(!!var, na.rm = TRUE))
+x_sym <- sym("x")
+expr(mean(!!x_sym, na.rm = TRUE))
 #> mean(x, na.rm = TRUE)
 ```
 

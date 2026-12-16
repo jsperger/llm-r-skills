@@ -8,11 +8,15 @@ developer machine.
 ```bash
 tests/diagnostics/test-lsp-harness.sh       # scripts/lsp-test-harness.sh; exits 0 if all pass
 tests/diagnostics/test-agent-profile.sh     # config/agent.Rprofile delivery; exits 0 if all pass
+tests/diagnostics/test-agent-lintr.sh       # config/agent.lintr loading; exits 0 if all pass
+tests/diagnostics/test-format-hook.sh       # scripts/format-edited-r-files.sh; exits 0 if all pass
 ```
 
 The harness suite requires `bash` and `jq`; `shellcheck` and `Rscript` are used
 if present and skipped with a note if not. The agent-profile suite requires
-`Rscript` (the behaviour under test is R startup itself).
+`Rscript` (the behaviour under test is R startup itself), and the agent-lintr
+suite requires `Rscript` and `lintr`. The format-hook suite requires `air`, `git`,
+and `jq`.
 
 ## How these differ from `evals/`
 
@@ -199,6 +203,19 @@ corrupt the LSP stream).
   wire-tapped sessions. The suite pins the exact process-environment shape
   that hid it.
 
+## The agent-lintr suite
+
+Checks that lintr can load the profile, that a listed linter reports, and that style
+and data frame columns are not reported.
+
+## The format-hook suite
+
+Plays through a turn by running the commands registered in `hooks/hooks.json`, with the
+real `air`. It checks that an edit leaves the file as written, and that the file is
+formatted at `Stop`, before a commit made during the turn, and at `SessionEnd`. Claude
+Code itself decides which commands match the hook's `Bash(git *)` condition, so the
+suite only checks that the condition is set.
+
 ## Verifying the tests actually test something
 
 A regression test that passes against the broken code is worthless. Point the
@@ -210,8 +227,8 @@ chmod +x /tmp/old.sh
 LSP_HARNESS=/tmp/old.sh tests/diagnostics/test-lsp-harness.sh
 ```
 
-The agent-profile suite is overridable the same way
-(`AGENT_PROFILE=/tmp/prefix-profile.R`, extracted from the pre-fix revision);
+The agent-profile suite is overridable the same way, with `AGENT_PROFILE`
+(`/tmp/prefix-profile.R`, extracted from the pre-fix revision);
 against `e7c7d34:config/agent.Rprofile` exactly the callr-child resolution
 assertion fails.
 

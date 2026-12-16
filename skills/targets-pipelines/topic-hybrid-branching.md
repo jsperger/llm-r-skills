@@ -24,8 +24,8 @@ values <- tibble::tibble(
 tarchetypes::tar_map_rep(
   name = simulation,
   command = {
-    data <- simulate_data(n = 500)
-    method(data)
+    sim_data <- simulate_data(n = 500)
+    method(sim_data)
   },
   values = values,
   names = "method_name",
@@ -86,7 +86,7 @@ For cases `tar_map_rep()` doesn't cover, construct manually with `tar_map()` + `
 
 ```r
 # Static branching over methods
-methods <- tibble::tibble(
+method_grid <- tibble::tibble(
   method = rlang::syms(c("method_a", "method_b")),
   method_name = c("a", "b")
 )
@@ -97,7 +97,7 @@ list(
 
   # Static map with dynamic pattern inside
   tarchetypes::tar_map(
-    values = methods,
+    values = method_grid,
     names = "method_name",
     targets::tar_target(
       result,

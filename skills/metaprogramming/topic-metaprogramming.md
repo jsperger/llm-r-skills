@@ -95,28 +95,28 @@ The symbolise-and-inject pattern is a _names pattern_ that you can use when `acr
 Symbolise a single string with `sym()` or `data_sym()`:
 
 ```r
-var <- "cyl"
+col_name <- "cyl"
 
-sym(var)
+sym(col_name)
 #> cyl
 
-data_sym(var)
+data_sym(col_name)
 #> .data$cyl
 ```
 
 Symbolise a character vector with `syms()` or `data_syms()`.
 
 ```r
-vars <- c("cyl", "am")
+col_names <- c("cyl", "am")
 
-syms(vars)
+syms(col_names)
 #> [[1]]
 #> cyl
 #>
 #> [[2]]
 #> am
 
-data_syms(vars)
+data_syms(col_names)
 #> [[1]]
 #> .data$cyl
 #>
@@ -151,14 +151,13 @@ This is a variant of the `transmute()` bridge pattern described in the data mask
 my_pivot_longer <- function(data, ...) {
   # Defuse the dots and inspect the names
   dots <- enquos(..., .named = TRUE)
-  names <- names(dots)
+  input_names <- names(dots)
 
-  # Pass the inputs to `mutate()`
-  data <- data |> dplyr::mutate(!!!dots)
-
-  # Select `...` inputs by name with `all_of()`
   data |>
-    tidyr::pivot_longer(cols = all_of(names))
+    # Pass the inputs to `mutate()`
+    dplyr::mutate(!!!dots) |>
+    # Select `...` inputs by name with `all_of()`
+    tidyr::pivot_longer(cols = all_of(input_names))
 }
 
 mtcars |> my_pivot_longer(cyl, am = am * 100)
@@ -185,10 +184,10 @@ my_mean <- function(data, var) {
   var <- enquo(var)
 
   # Wrap it in a call to `mean()`
-  var <- expr(mean(!!var, na.rm = TRUE))
+  mean_expr <- expr(mean(!!var, na.rm = TRUE))
 
   # Inject the expanded expression
-  data |> dplyr::summarise(mean = !!var)
+  data |> dplyr::summarise(mean = !!mean_expr)
 }
 
 mtcars |> my_mean(cyl)
@@ -240,27 +239,26 @@ In this section, we review patterns for programming with _base_ data-masking fun
 In the simplest version of this pattern, `get()` is called with a variable name to retrieve objects from the data mask:
 
 ```r
-var <- "cyl"
+col_name <- "cyl"
 
-with(mtcars, mean(get(var)))
+with(mtcars, mean(get(col_name)))
 #> [1] 6.1875
 ```
 
-This sort of pattern is susceptible to names collisions. For instance, the input data frame might contain a variable called `var`:
+This sort of pattern is susceptible to names collisions. For instance, the input data frame might contain a variable called `col_name`:
 
 ```r
-df <- data.frame(var = "wrong")
+survey <- data.frame(col_name = "wrong")
 
-with(df, mean(get(var)))
-#> Error in mean.default(get(var)): argument is not numeric or logical:
-#>   returning NA
+with(survey, mean(get(col_name)))
+#> Error in get(col_name) : object 'wrong' not found
 ```
 
 In general, prefer symbol injection over `get()` to prevent this sort of collisions. With base functions you will need to enable injection operators explicitly using `inject()`:
 
 ```r
 inject(
-  with(mtcars, mean(!!sym(var)))
+  with(mtcars, mean(!!sym(col_name)))
 )
 #> [1] 6.1875
 ```

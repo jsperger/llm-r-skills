@@ -7,7 +7,7 @@ description: >
   bridge patterns with across()/all_of(), double evaluation and ambiguity
   pitfalls. Does NOT cover: expression mechanics (r-metaprogramming), error
   handling (rlang-conditions), function design (designing-tidy-r-functions).
-dependencies: R>=4.3, rlang>=1.1.3
+compatibility: R>=4.3, rlang>=1.1.3
 ---
 
 # Tidy Evaluation Programming Patterns
@@ -197,13 +197,13 @@ Three-step pattern for data-masked input to tidy-select functions:
 my_pivot_longer <- function(data, ...) {
   # 1. Capture inputs in data-masked context, get names
   inputs <- dplyr::transmute(data, ...)
-  names <- names(inputs)
+  input_names <- names(inputs)
 
   # 2. Update data with the expressions
-  data <- dplyr::mutate(data, !!!inputs)
+  updated <- dplyr::mutate(data, !!!inputs)
 
   # 3. Pass names to tidy-select
- tidyr::pivot_longer(data, cols = all_of(names))
+  tidyr::pivot_longer(updated, cols = all_of(input_names))
 }
 
 mtcars |> my_pivot_longer(cyl, am_scaled = am * 100)
@@ -259,14 +259,14 @@ Data masking can cause collisions when variable names exist in both the data and
 
 ```r
 x <- 100
-df <- data.frame(x = 1:3, y = 4:6)
+measurements <- data.frame(x = 1:3, y = 4:6)
 
 # Ambiguous: which x?
-df |> dplyr::mutate(z = y / x)
+measurements |> dplyr::mutate(z = y / x)
 #> Uses column x (data takes precedence)
 
 # Explicit: use environment x
-df |> dplyr::mutate(z = y / .env$x)
+measurements |> dplyr::mutate(z = y / .env$x)
 ```
 
 ### In Functions (Critical)
@@ -285,7 +285,7 @@ my_rescale <- function(data, var, factor = 10) {
 ### Full Disambiguation
 
 ```r
-df |> dplyr::mutate(
+measurements |> dplyr::mutate(
   result = .data$y / .env$x
 )
 ```
@@ -359,15 +359,15 @@ summarise(data, {{ x }})  # Captures x's VALUE, not expression
 Tidy selection is *not* data masking. It interprets expressions rather than masking environments, so there's no ambiguity:
 
 ```r
-data <- data.frame(x = 1, data = 2)
+scores <- data.frame(x = 1, scores = 2)
 
 # Tidy selection: no collision
-data |> dplyr::select(data:ncol(data))
+scores |> dplyr::select(scores:ncol(scores))
 #> Works correctly
 
 # Data masking: potential collision
-data |> dplyr::mutate(y = data + 1)
-#> Uses column 'data', not the data frame
+scores |> dplyr::mutate(y = scores + 1)
+#> Uses column 'scores', not the data frame
 ```
 
 ## See Also

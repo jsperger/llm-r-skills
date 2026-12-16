@@ -115,8 +115,8 @@ my_group_by <- function(data, vars) {
   if (quo_is_call(vars, "list")) {
     expr <- quo_get_expr(vars)
     env <- quo_get_env(vars)
-    args <- as_quosures(call_args(expr), env = env)
-    data |> dplyr::group_by(!!!args)
+    columns <- as_quosures(call_args(expr), env = env)
+    data |> dplyr::group_by(!!!columns)
   } else {
     data |> dplyr::group_by(!!vars)
   }

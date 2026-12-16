@@ -184,8 +184,8 @@ theme_sub_panel(widths = unit(9, "cm"))           # total area
 Variables with `"label"` attribute auto-populate axis labels:
 
 ```r
-attr(df$bill_dep, "label") <- "Bill depth (mm)"
-ggplot(df, aes(bill_dep, bill_len)) + geom_point()
+attr(penguins$bill_dep, "label") <- "Bill depth (mm)"
+ggplot(penguins, aes(bill_dep, bill_len)) + geom_point()
 ```
 
 ### Dictionary Labels
@@ -333,8 +333,8 @@ geom_area(aes(fill = continuous_var))  # gradient (R 4.1+)
 ### stat_manual()
 
 ```r
-make_centroids <- function(df) {
-  transform(df, xend = mean(x), yend = mean(y))
+make_centroids <- function(data) {
+  transform(data, xend = mean(x), yend = mean(y))
 }
 stat_manual(geom = "segment", fun = make_centroids)
 ```
@@ -346,9 +346,9 @@ geom_line(stat = "connect")           # stairstep
 geom_ribbon(stat = "connect", alpha = 0.4)
 
 # Custom connection shape
-smooth <- cbind(x = seq(0, 1, length.out = 20)[-1],
-                y = scales::rescale(plogis(x, 0.5, 0.1)))
-stat_connect(connection = smooth)
+x <- seq(0, 1, length.out = 20)[-1]
+s_curve <- cbind(x, y = scales::rescale(plogis(x, 0.5, 0.1)))
+stat_connect(connection = s_curve)
 ```
 
 ## Coord Reversal
