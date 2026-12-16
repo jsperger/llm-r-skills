@@ -347,9 +347,9 @@ geom_line(stat = "connect")           # stairstep
 geom_ribbon(stat = "connect", alpha = 0.4)
 
 # Custom connection shape
-smooth <- cbind(x = seq(0, 1, length.out = 20)[-1],
-                y = scales::rescale(plogis(x, 0.5, 0.1)))
-stat_connect(connection = smooth)
+x <- seq(0, 1, length.out = 20)[-1]
+s_curve <- cbind(x, y = scales::rescale(plogis(x, 0.5, 0.1)))
+stat_connect(connection = s_curve)
 ```
 
 ## Coord Reversal

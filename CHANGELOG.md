@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [0.5.0]
+
+### Changed
+
+- **Code examples no longer assign to built-in names** such as `var`, `data`, `names`,
+  `split`, or `methods`, following the advice added to `designing-tidy-r-functions` in
+  0.4.0. The one exception is `var <- enquo(var)`, the usual rlang idiom for defusing an
+  argument in place, which the skill now lists as fine.
+
+### Fixed
+
+- `metaprogramming`: the quosure operations example called `enquo()` on an expression,
+  which is an error. It now uses `quo()`.
+- `ggplot2`: the custom connection example for `stat_connect()` used an undefined `x`.
+
 ## [0.4.0]
 
 ### Changed

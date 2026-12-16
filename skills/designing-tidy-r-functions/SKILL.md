@@ -151,7 +151,7 @@ exam_results$score
 #> Error: object 'exam_results' not found
 ```
 
-Conventional argument names such as `data`, `x`, `formula`, and `weights` are fine.
+Conventional argument names such as `data`, `x`, `formula`, and `weights` are fine, and so is defusing an argument in place with `var <- enquo(var)`.
 
 ## Output Patterns
 

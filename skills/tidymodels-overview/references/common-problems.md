@@ -229,7 +229,7 @@ quality_set <- workflow_set(
 ```r
 # Default control doesn't save what stacks needs
 results <- tune_grid(wflow, resamples, grid = 10)
-stack <- stacks() |>
+model_stack <- stacks() |>
   add_candidates(results)  # Will fail or produce incomplete stack
 ```
 
@@ -239,7 +239,7 @@ stack <- stacks() |>
 ctrl <- control_stack_grid()  # or control_stack_resamples()
 
 results <- tune_grid(wflow, resamples, grid = 10, control = ctrl)
-stack <- stacks() |>
+model_stack <- stacks() |>
   add_candidates(results)  # Works correctly
 ```
 
@@ -256,17 +256,17 @@ stack <- stacks() |>
 **Wrong approach**:
 ```r
 # Normalize entire dataset first
-data$x <- scale(data$x)
+full_data$x <- scale(full_data$x)
 
 # Then split - test set statistics influenced training
-split <- initial_split(data)
+data_split <- initial_split(full_data)
 ```
 
 **Correct approach**:
 ```r
 # Split first
-split <- initial_split(data)
-train <- training(split)
+data_split <- initial_split(full_data)
+train <- training(data_split)
 
 # Preprocessing parameters estimated ONLY from training data
 rec <- recipe(y ~ ., data = train) |>
@@ -284,15 +284,15 @@ prepped <- prep(rec, training = train)
 
 ```r
 # For larger datasets: validation set approach
-split <- initial_validation_split(data, prop = c(0.6, 0.2))
-train <- training(split)
-val <- validation(split)
-test <- testing(split)
+data_split <- initial_validation_split(full_data, prop = c(0.6, 0.2))
+train <- training(data_split)
+val <- validation(data_split)
+test <- testing(data_split)
 
 # For smaller datasets: cross-validation approach
-split <- initial_split(data, prop = 0.8)
-train <- training(split)
-test <- testing(split)
+data_split <- initial_split(full_data, prop = 0.8)
+train <- training(data_split)
+test <- testing(data_split)
 folds <- vfold_cv(train, v = 10)
 
 # Develop models using folds, THEN evaluate final model on test
