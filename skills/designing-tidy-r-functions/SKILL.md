@@ -58,7 +58,7 @@ map_int(), map_chr(), map_dbl()
 
 ```r
 # Very frequent -> short
-c(), n(), df
+c(), n()
 
 # Less frequent -> descriptive
 create_bootstrap_samples()
@@ -136,6 +136,22 @@ my_function <- function(x, method = c("fast", "accurate", "balanced")) {
 | Predictors (data frame) | `x` | `predictors`, `features` |
 | Outcome (data frame) | `y` | `response`, `target` |
 | Formula interface data | `data` | `df`, `dataset` |
+
+### Don't Shadow Built-In Names
+
+Don't assign to a name that R already attaches by default, such as `data`, `df`, `c`, `t`, or `var`, and don't name an argument `df`, `c`, `t`, `T`, or `F`. Reusing these names hides the original and makes mistakes confusing:
+
+```r
+# Bad: df() is the F density in stats, so a missing object gives a baffling error
+df$score
+#> Error in df$score : object of type 'closure' is not subsettable
+
+# Good: say what the data is
+exam_results$score
+#> Error: object 'exam_results' not found
+```
+
+Conventional argument names such as `data`, `x`, `formula`, and `weights` are fine.
 
 ## Output Patterns
 
@@ -355,6 +371,7 @@ When reviewing R function design:
 
 - [ ] Function names are verbs in imperative mood (or nouns for builders)
 - [ ] Related functions share a prefix
+- [ ] Names don't shadow built-ins (`df`, `c`, `t`, `T`, `F`)
 - [ ] Most important arguments come first
 - [ ] Primary data is first argument (pipe-friendly)
 - [ ] Required arguments have no defaults

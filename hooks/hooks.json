@@ -1,5 +1,5 @@
 {
-  "description": "Automatic code formatting with air",
+  "description": "Format the R files Claude edited with air, once Claude is done editing them",
   "hooks": {
     "PostToolUse": [
       {
@@ -7,8 +7,46 @@
         "hooks": [
           {
             "type": "command",
-            "command": "air format .",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/format-edited-r-files.sh", "record"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git *)",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/format-edited-r-files.sh", "flush"],
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/format-edited-r-files.sh", "flush"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/format-edited-r-files.sh", "flush"]
           }
         ]
       }

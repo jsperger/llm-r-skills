@@ -1,12 +1,18 @@
 # r-skills
 
-Claude Code plugin providing skills for R programming. Complementary to [Posit skills](https://github.com/posit-dev/skills).
+Claude Code plugin providing skills for R programming. Complementary to [Posit skills](https://github.com/posit-dev/skills) and [tidymodels skills](https://github.com/tidymodels/skills). 
+
+[TOC]
+
+## Key Features
+- Adds R language server support
+- Hooks for automatic formatting using `air`
+- Tested to be style guide agnostic. The plugin is style guide agnostic and tested against example `CLAUDE.md` files with instructions to follow the tidyverse and Google's R style guide. 
+
 
 ## Installation
 
 ### Via Marketplace (recommended)
-
-After pushing to GitHub:
 
 ```
 /plugin marketplace add jsperger/llm-r-skills
@@ -24,20 +30,22 @@ claude --plugin-dir /path/to/r-skills
 For full functionality, the following are required:
 
 - [languageserver](https://github.com/REditorSupport/languageserver) - R package for LSP support
-- [jq](https://jqlang.org/download/) - JSON processor for hooks
+- [jq](https://jqlang.org/download/) - JSON processor, used by `/r-lsp-diagnose`
 - [air](https://github.com/posit-dev/air) - R code formatter
 
 ## Using the plugin effectively
 
-- **Formatting is automatic.** A hook runs `air format` after every file edit. Never
-  ask Claude to fix style or formatting — it is already done, and the language server
-  is configured not to compete with it.
+- **Formatting is automatic.** When Claude finishes responding, a hook runs `air format`
+  on the R files it edited, and only those. The same happens before any `git` command
+  Claude runs, so commits are formatted too. Never ask Claude to fix style or
+  formatting.
 - **Lint diagnostics are correctness-only by default.** In a project with no
   `.lintr`/`.lintr.R`, the language server lints with the plugin's slim profile
-  ([`config/agent.lintr`](config/agent.lintr)): object-usage errors, missing packages,
-  `== NA` comparisons, and similar real bugs — no line-length or spacing noise burning
-  context. If your project ships its own `.lintr`, it always wins, and Claude sees
-  exactly the lints your CI sees.
+  ([`config/agent.lintr`](config/agent.lintr)): missing packages, `== NA` comparisons,
+  unused variables, and similar real bugs. There is no line-length or spacing noise, and
+  no "undefined" reports for data frame columns or functions defined in another file.
+  Undefined functions are still reported inside installed packages. If your project
+  ships its own `.lintr`, it always wins, and Claude sees exactly the lints your CI sees.
 - **Something not working?** Run `/r-lsp-diagnose`. It checks the toolchain end to
   end, including the languageserver/lintr version combination that silently disables
   `.lintr` files.
@@ -69,9 +77,7 @@ Complex `targets` patterns: static branching, dynamic branching, hybrid patterns
 Programming patterns for data-masked functions in the tidyverse using `{{}}` and managing variable ambiguity.
 
 ### [tidymodels-overview](skills/tidymodels-overview)
-Overview of the tidymodels ecosystem for machine learning in R.
+Overview of the tidymodels ecosystem for machine learning in R. 
 
-## Commands
-
-### `/r-lsp-diagnose`
-Diagnose R language server connectivity and configuration, and suggest fixes. Runs `scripts/lsp-test-harness.sh`, which exercises core LSP functionality and reports results as JSON (pass `--fix` to attempt repairs).
+### [r-lsp-diagnose](skills/r-lsp-diagnose)
+Diagnose R language server connectivity and configuration, and suggest fixes. Run it yourself with `/r-lsp-diagnose`; Claude does not invoke it on its own. Runs `scripts/lsp-test-harness.sh`, which exercises core LSP functionality and reports results as JSON (pass `--fix` to attempt repairs).

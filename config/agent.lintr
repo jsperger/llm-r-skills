@@ -1,5 +1,35 @@
 linters: list(
-    object_usage_linter(),
+    # object_usage_linter, minus the messages that are mostly false for an agent:
+    # - "no visible binding for global variable": column names in data-masked code.
+    # - "no visible global function definition", unless the file belongs to an
+    #   installed package. Elsewhere lintr cannot see functions defined in other
+    #   files or imported by a package that is not installed.
+    object_usage_linter = local({
+      check <- object_usage_linter()
+      in_installed_package <- function(path) {
+        dir <- dirname(normalizePath(path, mustWork = FALSE))
+        while (!file.exists(file.path(dir, "DESCRIPTION"))) {
+          if (dirname(dir) == dir) {
+            return(FALSE)
+          }
+          dir <- dirname(dir)
+        }
+        pkg <- read.dcf(file.path(dir, "DESCRIPTION"), fields = "Package")[[1L]]
+        !is.na(pkg) && nzchar(system.file(package = pkg))
+      }
+      Linter(name = "object_usage_linter", linter_level = "file", function(source_expression) {
+        noise <- "no visible binding for global variable"
+        if (!in_installed_package(source_expression$filename)) {
+          noise <- c(noise, "no visible global function definition")
+        }
+        is_lint <- function(x) inherits(x, "lint")
+        flatten <- function(x) if (is_lint(x)) list(x) else do.call(c, lapply(x, flatten))
+        Filter(
+          function(lint) !any(vapply(noise, grepl, NA, x = lint$message, fixed = TRUE)),
+          flatten(check(source_expression))
+        )
+      })
+    }),
     equals_na_linter(),
     seq_linter(),
     vector_logic_linter(),

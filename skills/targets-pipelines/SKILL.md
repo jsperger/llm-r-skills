@@ -7,7 +7,7 @@ description: >
   dynamic branching (pattern argument), hybrid patterns, custom target factories,
   pipeline debugging. Does NOT cover: basic targets usage, HPC deployment,
   package development workflows (see targetopia-packages.md).
-dependencies: R>=4.3, targets>=1.9.0, tarchetypes>=0.12.0
+compatibility: R>=4.3, targets>=1.9.0, tarchetypes>=0.12.0
 ---
 
 # Complex targets Pipelines
@@ -251,7 +251,7 @@ targets::tar_branches(target_name)
 
 | Mistake | Problem | Fix |
 |---------|---------|-----|
-| `pattern = map(df$col)` | Can't reference external objects | Create upstream target |
+| `pattern = map(settings$col)` | Can't reference external objects | Create upstream target |
 | `method = c("fn_a", "fn_b")` | Strings aren't callable | `rlang::syms(c("fn_a", "fn_b"))` |
 | Manual `lapply` + aggregation | Reinventing batching | Use `tar_rep()` or `tar_map_rep()` |
 | `tar_make()` without validation | Errors discovered late | Always `tar_manifest()` first |

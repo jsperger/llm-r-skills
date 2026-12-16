@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## [0.4.0]
+
+### Changed
+
+- **Formatting now waits until Claude has finished editing.** The `air` hook used to run
+  after every edit, rewriting the file between Claude's edits. Claude then had to re-read
+  it, and edits that targeted reformatted text could fail. Edited files are now noted and
+  formatted when Claude finishes responding, before any `git` command it runs, and when
+  the session ends. In a four-step editing task, formatting after each edit caused an
+  extra read in 6 of 6 runs and a failed edit in one; the deferred hook caused neither.
+- **Only files Claude edited are formatted.** The hook used to run `air format .`, which
+  reformatted the whole project. `air.toml` exclusions still apply.
+- **Quieter lint profile.** `config/agent.lintr` no longer reports undefined variables,
+  which were nearly always data frame columns, and reports undefined functions only
+  inside installed packages, where lintr can resolve them. On 30 files from a real
+  project this cut diagnostics from 242 to 6. The trade-off is that a mistyped variable
+  name, or a mistyped function name in a script, is no longer reported. A project's own
+  `.lintr` still always wins.
+- **`/r-lsp-diagnose` is now a skill** rather than a legacy command file. It is run the
+  same way, and Claude does not invoke it on its own.
+- **Manifests** follow the current plugin reference. The version is set only in
+  `plugin.json` (the marketplace entry had drifted to 0.2.0), and paths that repeated the
+  default locations are gone.
+- **Skill frontmatter** uses only supported fields: `dependencies` is now
+  `compatibility`, and `version` is under `metadata`.
+- The `r-languageserver` skill describes the new formatting and lint behavior.
+- **Code examples no longer use `df`** as a data frame name. It shadows `stats::df()` and
+  contradicted the naming advice in `designing-tidy-r-functions`, which now also says not
+  to shadow built-in names.
+
+### Fixed
+
+- `/r-lsp-diagnose` told Claude to run the `--fix` script through `$CLAUDE_PLUGIN_ROOT`,
+  which is not set in the Bash tool. The path is now filled in.
+- A missing `air` no longer causes a hook error after every edit.
+
+### Added
+
+- **Tests**: `test-format-hook.sh` and `test-agent-lintr.sh`.
+
 ## [0.3.0]
 
 ### Added

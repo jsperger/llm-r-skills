@@ -7,7 +7,7 @@ description: >
   injection with !!/!!!/{{, symbol construction with sym()/syms(). Does NOT
   cover: data-mask programming patterns (tidy-evaluation), error handling
   (rlang-conditions), function design (designing-tidy-r-functions).
-dependencies: R>=4.3, rlang>=1.1.3
+compatibility: R>=4.3, rlang>=1.1.3
 ---
 
 # R Metaprogramming with rlang
@@ -90,7 +90,7 @@ g(foo = cyl, bar = 1 + 1)
 ### Types of Defused Expressions
 
 - **Calls**: `f(x, y)`, `1 + 1` - function invocations
-- **Symbols**: `x`, `df` - named object references
+- **Symbols**: `x`, `mtcars` - named object references
 - **Constants**: `1`, `"text"`, `NULL` - literal values
 
 ## Quosures
@@ -171,7 +171,7 @@ mtcars |> dplyr::summarise(mean(!!var))
 
 # Inject a value to avoid name collisions
 x <- 100
-df |> dplyr::mutate(x = x / !!x)
+measurements |> dplyr::mutate(x = x / !!x)
 #> Uses column x divided by env value 100
 ```
 

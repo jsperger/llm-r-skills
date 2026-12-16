@@ -249,11 +249,10 @@ with(mtcars, mean(get(var)))
 This sort of pattern is susceptible to names collisions. For instance, the input data frame might contain a variable called `var`:
 
 ```r
-df <- data.frame(var = "wrong")
+survey <- data.frame(var = "wrong")
 
-with(df, mean(get(var)))
-#> Error in mean.default(get(var)): argument is not numeric or logical:
-#>   returning NA
+with(survey, mean(get(var)))
+#> Error in get(var) : object 'wrong' not found
 ```
 
 In general, prefer symbol injection over `get()` to prevent this sort of collisions. With base functions you will need to enable injection operators explicitly using `inject()`:

@@ -7,7 +7,7 @@ description: >
   bridge patterns with across()/all_of(), double evaluation and ambiguity
   pitfalls. Does NOT cover: expression mechanics (r-metaprogramming), error
   handling (rlang-conditions), function design (designing-tidy-r-functions).
-dependencies: R>=4.3, rlang>=1.1.3
+compatibility: R>=4.3, rlang>=1.1.3
 ---
 
 # Tidy Evaluation Programming Patterns
@@ -259,14 +259,14 @@ Data masking can cause collisions when variable names exist in both the data and
 
 ```r
 x <- 100
-df <- data.frame(x = 1:3, y = 4:6)
+measurements <- data.frame(x = 1:3, y = 4:6)
 
 # Ambiguous: which x?
-df |> dplyr::mutate(z = y / x)
+measurements |> dplyr::mutate(z = y / x)
 #> Uses column x (data takes precedence)
 
 # Explicit: use environment x
-df |> dplyr::mutate(z = y / .env$x)
+measurements |> dplyr::mutate(z = y / .env$x)
 ```
 
 ### In Functions (Critical)
@@ -285,7 +285,7 @@ my_rescale <- function(data, var, factor = 10) {
 ### Full Disambiguation
 
 ```r
-df |> dplyr::mutate(
+measurements |> dplyr::mutate(
   result = .data$y / .env$x
 )
 ```

@@ -8,11 +8,14 @@ developer machine.
 ```bash
 tests/diagnostics/test-lsp-harness.sh       # scripts/lsp-test-harness.sh; exits 0 if all pass
 tests/diagnostics/test-agent-profile.sh     # config/agent.Rprofile delivery; exits 0 if all pass
+tests/diagnostics/test-agent-lintr.sh       # config/agent.lintr filtering; exits 0 if all pass
+tests/diagnostics/test-format-hook.sh       # scripts/format-edited-r-files.sh; exits 0 if all pass
 ```
 
 The harness suite requires `bash` and `jq`; `shellcheck` and `Rscript` are used
 if present and skipped with a note if not. The agent-profile suite requires
-`Rscript` (the behaviour under test is R startup itself).
+`Rscript` (the behaviour under test is R startup itself), and the agent-lintr
+suite requires `Rscript` and `lintr`. The format-hook suite needs only `bash`.
 
 ## How these differ from `evals/`
 
@@ -199,6 +202,20 @@ corrupt the LSP stream).
   wire-tapped sessions. The suite pins the exact process-environment shape
   that hid it.
 
+## The agent-lintr suite
+
+Lints one snippet as a loose script, inside a package that is not installed, and
+inside an installed one. It asserts that the false `object_usage_linter` messages
+(data-masked columns, functions lintr cannot resolve) are gone and that unused
+variables, the other linters, and undefined functions in installed packages remain.
+
+## The format-hook suite
+
+Uses a fake `air` that visibly rewrites files. The central assertion is that the
+`record` step leaves the file alone: rewriting it between edits is what forced
+Claude to re-Read files. It also covers session isolation, awkward JSON, and a
+missing `air`.
+
 ## Verifying the tests actually test something
 
 A regression test that passes against the broken code is worthless. Point the
@@ -210,8 +227,9 @@ chmod +x /tmp/old.sh
 LSP_HARNESS=/tmp/old.sh tests/diagnostics/test-lsp-harness.sh
 ```
 
-The agent-profile suite is overridable the same way
-(`AGENT_PROFILE=/tmp/prefix-profile.R`, extracted from the pre-fix revision);
+The other suites are overridable the same way: `AGENT_LINTR` (against
+`7a10126:config/agent.lintr`, 4 of 8 fail), `FORMAT_HOOK`, and
+`AGENT_PROFILE` (`/tmp/prefix-profile.R`, extracted from the pre-fix revision);
 against `e7c7d34:config/agent.Rprofile` exactly the callr-child resolution
 assertion fails.
 

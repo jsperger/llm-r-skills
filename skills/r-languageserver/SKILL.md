@@ -2,8 +2,8 @@
 name: r-languageserver
 description: >
   Use when navigating, reading, or refactoring R code: finding where an R function is defined or called, tracing call hierarchies, finding a function's callers before changing it (impact analysis), looking up a function's documentation, or interpreting the lint diagnostics that appear after editing R files. Prefer the LSP over text search for these — it resolves symbols semantically and avoids false matches in comments, strings, and docstrings.
-version: "0.3.0"
-
+metadata:
+  version: "0.4.0"
 ---
 
 # R Language Server Protocol Integration
@@ -178,17 +178,22 @@ This is extracted source code from the installed package. The content is readabl
 
 Editing or accessing R files makes the languageserver publish lintr diagnostics, which appear in tool output as `<new-diagnostics>` blocks. This cannot be explicitly requested—diagnostics arrive as a push channel after edits and indexing.
 
-When the project has no `.lintr`/`.lintr.R` of its own, the plugin applies a **correctness-only lint profile**: syntax errors plus linters that catch real bugs (`object_usage_linter`, `missing_package_linter`, `equals_na_linter`, `missing_argument_linter`, `T_and_F_symbol_linter`, and similar). Treat every diagnostic you receive as a genuine problem worth fixing.
+When the project has no `.lintr`/`.lintr.R` of its own, the plugin applies a **correctness-only lint profile**: syntax errors plus linters that catch real bugs (`missing_package_linter`, `equals_na_linter`, `missing_argument_linter`, `T_and_F_symbol_linter`, and similar). Take every diagnostic you receive seriously.
 
-What you will NOT see, and must not chase:
-- **No style lints** (line length, spacing, indentation, implicit integers). The `air` formatting hook rewrites every file after each Write/Edit — style is handled for you, for free. Never spend edits on formatting.
-- If the project ships its own `.lintr`, that config **always wins** and you see whatever the project's CI sees, style lints included. Even then, formatting-class complaints usually resolve themselves at the next edit via the hook.
+What you will NOT see:
+- **No style lints** (line length, spacing, indentation, implicit integers). Formatting is automatic (see below). Never spend edits on it.
+- **No "undefined variable" reports.** lintr cannot tell a data-masked column from a typo, so these are dropped. Check variable names yourself.
+- **"Undefined function" reports only inside an installed package.** In scripts, pipelines, and packages that are not installed, lintr cannot see functions defined in other files, so silence there does not mean a function exists. Use `goToDefinition` when unsure.
 
-### Stale Positions After the Format Hook
+If the project ships its own `.lintr`, that config **always wins** and you see whatever the project's CI sees, style lints included. Ignore the formatting-class ones; they are fixed when the file is formatted.
 
-The `air` hook reformats the file **on disk** after your edit, but that rewrite is not replayed to the language server — the server's view of the file lags disk by exactly one formatting pass, until your next edit resyncs it. If the reformat changed line counts, LSP answers (definition/reference/diagnostic line numbers) can be off for positions below your edit.
+### Formatting Happens When You Finish
 
-Rule of thumb: after an edit that the hook may have reformatted, **re-Read the file before trusting LSP line numbers** in that file. Any subsequent edit heals the skew automatically.
+A hook runs `air` on the R files you edited **when you finish responding**, and before any `git` command you run. While you are editing, files on disk are exactly what you wrote, so there is no need to re-Read them.
+
+After formatting, two things can be out of date:
+- **Your copy of the text.** Match later edits against the formatted file, not against what you originally wrote.
+- **The language server's line numbers**, which lag until your next edit to that file. If you need LSP positions before then, take them from a fresh Read and treat results in that file as approximate.
 
 ### Workspace Indexing
 

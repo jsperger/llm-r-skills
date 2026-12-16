@@ -24,16 +24,36 @@ Bash is required. The lowest supported version is 3.2.57, which ships as macOS
   assignment propagates its exit status, and an unset var aborts even inside `[[ ]]`
   with stderr redirected.
 
-## Commands
+## Skills
 
-`` !`cmd` `` in a command's `.md` runs unconditionally at prompt expansion, before the
+Write new slash commands as skills (`skills/<name>/SKILL.md`), not as `commands/*.md`,
+which is the legacy format. Set `disable-model-invocation: true` if only the user should
+run it. Frontmatter outside the supported fields is rejected by some uploaders: R package
+requirements go in `compatibility`, a version goes under `metadata`.
+
+`` !`cmd` `` in a skill runs unconditionally at prompt expansion, before the
 model sees it. Never put a side-effecting or conditional command there — "if the user
 confirms…" is prose the shell never reads. Have the model run it via Bash instead.
 
+Refer to plugin files as `${CLAUDE_PLUGIN_ROOT}`, with braces. Only that form is
+substituted in skill text, and the Bash tool does not have the variable set.
+
+## Hooks
+
+Never rewrite a file from a `PostToolUse` hook. It changes the file between Claude's
+edits, which forces a re-Read and makes edits fail. Record the path and do the work at
+`Stop`, as `scripts/format-edited-r-files.sh` does.
+
+## Releases
+
+The version lives only in `.claude-plugin/plugin.json`; the marketplace entry must not
+repeat it. Bump it with every release, or users never receive the update.
+Run `claude plugin validate .` before committing.
+
 ## Testing
 
-`tests/diagnostics/test-lsp-harness.sh` covers the shell tooling. Run it after touching
-any script it covers.
+`tests/diagnostics/` covers the shell tooling, the hook, and the lint profile. Run the
+matching suite after touching anything it covers.
 
 A regression test that also passes against the pre-fix code proves nothing. Check:
 `LSP_HARNESS=/tmp/old.sh tests/diagnostics/test-lsp-harness.sh`.
