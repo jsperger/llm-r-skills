@@ -3,17 +3,20 @@ name: s7-objects
 description: >
   Use when defining or changing R classes, generics, or methods with S7, using
   S7 in a package, or updating S7 code written before version 1.0. Triggers:
-  new_class, new_generic, new_property, method<-, S7_dispatch, super, convert,
+  new_class, new_generic, new_property, method registration, S7_dispatch, super, convert,
   S7_inherits, @ on an S7 object, methods_register, "Can't find method for",
-  "object properties are invalid", or S7 objects that fail identical() after
-  being saved and reloaded. Not for S3, S4, or R6 classes. For S7 in targets
+  "object properties are invalid", or validation failures. For tests and
+  comparisons, see testing-s7-objects. Not for S3, S4, or R6 classes. For S7 in targets
   pipelines, also see targets-pipelines.
 compatibility: R>=4.3, S7>=1.0.0
 ---
 
 # S7 Classes, Generics, and Methods
 
-S7 is its own object system. Classes and generics are ordinary R objects, so they are
+S7 is an object system for R that lets you enforce rules on data as it changes and
+choose a method based on the classes of one or more arguments.
+
+Classes and generics are ordinary R objects, so they are
 passed around unquoted: `S7_inherits(x, Interval)`, not `inherits(x, "Interval")`.
 
 ## S7 Is Not S3 or S4
@@ -48,7 +51,7 @@ mostly still runs, but these have better replacements or behave differently:
 | `new_object(.parent = )`, `set_props(object = )` | First arguments are now `_parent` and `_object`. Pass them by position |
 | Reading `attr(x, "S7_class")` | `S7_class(x)` |
 | `convert()` between sibling classes or up to an abstract class | Both are errors. Siblings need an explicit `convert()` method |
-| `identical()` on objects read from separate files | Always `FALSE`. See [Comparing Objects](#comparing-objects) |
+| `identical()` on objects read from separate files | Always `FALSE`. See [testing-s7-objects](../testing-s7-objects/SKILL.md#comparing-objects) |
 
 Property names can't start with `_`. Names such as `names`, `dim`, and `class` are now allowed.
 
@@ -60,15 +63,24 @@ document symbols miss them. Use text search for those.
 ## Classes
 
 ```r
+endpoint <- new_property(
+  class_double,
+  validator = function(value) {
+    if (length(value) != 1) {
+      "must have length 1"
+    } else if (is.na(value)) {
+      "must not be missing"
+    }
+  }
+)
+
 Interval := new_class(
   properties = list(
-    start = class_double,
-    end = class_double
+    start = endpoint,
+    end = endpoint
   ),
   validator = function(self) {
-    if (length(self@start) != 1 || length(self@end) != 1) {
-      "@start and @end must be length 1"
-    } else if (self@end < self@start) {
+    if (self@end < self@start) {
       sprintf("@end (%s) must be >= @start (%s)", self@end, self@start)
     }
   }
@@ -87,9 +99,22 @@ LabelledInterval := new_class(
   for a parent that should never be instantiated.
 - Inside a package, `package` is filled in automatically, and `class(x)` starts with
   `"mypkg::Interval"`. Don't compare against the unprefixed name.
-- A validator returns `NULL` or a character vector of problems.
 - Types are strict: `class_double` rejects `1L`, and `class_integer` rejects `1`. Use
   `class_numeric` to accept both.
+
+## Validation
+
+Use a **property validator** for every rule you can check from one value. Reserve the
+**class validator** for relationships between properties. In `Interval`, both bounds
+reuse `endpoint`. Only the class needs to know that `@end` must be at least `@start`.
+
+Check prerequisites first. For an optional value, handle `NULL` before inspecting it.
+For a required scalar, check length, then missingness, then range. Otherwise an empty
+vector or `NA` can make `if` fail before S7 can report which property is invalid.
+
+Return `NULL` on success or a character vector of problems on failure. S7 adds the
+property name to property errors. Name the related properties in class errors.
+See [S7 validation](https://rconsortium.github.io/S7/articles/classes-objects.html#validation).
 
 ### Changing several properties
 
@@ -110,7 +135,7 @@ and S3 classes you can use as property types.
 positive_number <- new_property(
   class_double,
   validator = function(value) {
-    if (length(value) != 1 || value <= 0) "must be a single positive number"
+    if (length(value) != 1 || is.na(value) || value <= 0) "must be a single positive number"
   },
   default = 1
 )
@@ -125,7 +150,6 @@ Job := new_class(
 )
 ```
 
-- **Validator messages** leave out the property name. S7 adds it.
 - **Required**: a quoted `stop()` as the default.
 - **Computed when the object is created**: quote the default. Also quote any default that
   isn't a scalar or an empty vector, such as `quote(c(a = 1))`. S7 warns if you don't, and
@@ -339,64 +363,6 @@ validators, getters, and methods to the new name. `deprecated_class()` and
 Objects saved before a rename still have only the old property, so `old@lower` fails with
 `Property not found`. Rebuild them: `Range2(lower = old@start)`.
 
-## Comparing Objects
-
-Since 1.0, each object holds a reference to its class, stored as an environment. Objects
-saved separately each get their own copy when read back, so `identical()` is `FALSE` even
-when everything in them matches. `ignore.environment = TRUE` doesn't help.
-
-| Check | Result for S7 objects |
-|-------|-----------------------|
-| `identical(a, b)` | `FALSE` if they were read from different files, or one file read twice |
-| `all.equal(a, b)` | `TRUE` even when property values differ. Don't use it |
-| `identical(props(a), props(b))` | Wrong if a property is an S7 object, or if the class extends a base type or S3 class, whose data isn't a property |
-| `testthat::expect_equal(a, b)` | Right, including nested S7 objects. Use this in tests |
-
-`expect_equal()` has one gap. For reloaded objects whose class extends `class_character` or
-`class_logical`, it stops with ``Can't find method for generic `==(e1, e2)` ``. Use
-`same_object()`, below, for those.
-
-Outside tests, compare the class names, properties, and underlying data, and repeat for S7
-objects inside them:
-
-```r
-plain_value <- function(x) {
-  if (S7_inherits(x)) {
-    has_data <- !typeof(x) %in% c("object", "S4")
-    list(
-      class = class(x),
-      props = lapply(props(x), plain_value),
-      data = if (has_data) plain_value(S7_data(x))
-    )
-  } else if (is.list(x)) {
-    list(attributes = attributes(x), values = lapply(unclass(x), plain_value))
-  } else {
-    x
-  }
-}
-
-same_object <- function(a, b) identical(plain_value(a), plain_value(b))
-```
-
-Functions and environments stored in properties still count as different after being
-reloaded. Leave those properties out of the comparison.
-
-Test a comparison like this with `unserialize(serialize(x, NULL))`. Two names for the same
-object in memory pass any check.
-
-## Testing
-
-```r
-test_that("Interval rejects reversed bounds", {
-  expect_error(
-    Interval(start = 3, end = 1),
-    class = "S7_error_validation_failed"
-  )
-})
-```
-
-A call with no matching method signals `S7_error_method_not_found`.
-
 ## Common Mistakes
 
 | Mistake | Fix |
@@ -407,12 +373,13 @@ A call with no matching method signals `S7_error_method_not_found`.
 | `sprintf("%i", self@start)` in a validator | `%s`, since `%i` fails on values like 1.5 |
 | Positional arguments to a subclass whose parent has a custom constructor | Name the new properties |
 | `class(x) == "Interval"` in package code | `S7_inherits(x, Interval)` |
-| `identical()` or `all.equal()` on whole objects | See [Comparing Objects](#comparing-objects) |
+| `identical()` or `all.equal()` on whole objects | See [testing-s7-objects](../testing-s7-objects/SKILL.md#comparing-objects) |
 | Extending `class_data.frame` for use with dplyr | Store the data frame in a property. dplyr verbs fail on the subclass |
 | `attr(x, "start") <- 3` | `x@start <- 3`, which validates |
 
 ## See Also
 
+- [testing-s7-objects](../testing-s7-objects/SKILL.md) for validation tests and comparisons
 - [references/type-system.md](references/type-system.md): type classes, unions, S3 classes
 - **targets-pipelines**: why edits to S7 methods don't rebuild targets
 - **designing-tidy-r-functions**: naming and argument order

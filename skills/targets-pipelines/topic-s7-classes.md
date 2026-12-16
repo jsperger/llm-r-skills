@@ -118,9 +118,9 @@ in a file of their own, so that other edits don't rebuild everything.
 Each stored S7 object has its own copy of its class, held in an environment, and
 `identical()` compares environments by address. It is therefore always `FALSE` for objects
 read from two stores, or read twice from one. `all.equal()` can be `TRUE` when the objects
-differ. Copy the `same_object()` function from the
-[s7-objects skill](../s7-objects/SKILL.md#comparing-objects), which compares class names
-and properties, including S7 objects inside lists and other properties.
+differ. Copy both `plain_value()` and `same_object()` from the
+[testing-s7-objects skill](../testing-s7-objects/SKILL.md#comparing-objects)
+to compare class names, underlying data, and properties, including S7 objects inside lists and other properties.
 
 ## Workers and `tar_source()`
 
