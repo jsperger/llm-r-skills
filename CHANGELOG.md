@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [0.6.0]
+
+### Added
+
+- **Skill**: `s7-objects` - Defining classes, generics, and methods with S7. Written for
+  S7 1.0 and later, with a table of what to use in place of older patterns. It also covers
+  mistakes that fail silently, such as comparing objects with `identical()` or
+  `all.equal()`, and a property setter that erases another property when the object is
+  created.
+- `targets-pipelines`: a guide to using S7 in pipelines. Editing an S7 method rebuilds
+  nothing, so targets keep results from the old code, while bumping a package's version
+  rebuilds every target that uses its S7 classes. The guide explains how to avoid both and
+  how to test that edits are tracked.
+
 ## [0.5.0]
 
 ### Changed

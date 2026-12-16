@@ -69,8 +69,11 @@ Using the R language server to navigate code: find definitions and references, u
 ### [rlang-conditions](skills/rlang-conditions)
 Error handling with `rlang` and `cli`: formatted output, error chaining, and input validation.
 
+### [s7-objects](skills/s7-objects)
+Defining classes, generics, and methods with S7 1.0 or later, including package setup, computed properties, comparing objects, and replacing pre-1.0 patterns.
+
 ### [targets-pipelines](skills/targets-pipelines)
-Complex `targets` patterns: static branching, dynamic branching, hybrid patterns, and custom target factories.
+Complex `targets` patterns: static branching, dynamic branching, hybrid patterns, and custom target factories. Also covers which S7 changes do and don't rebuild targets.
 
 ### [tidy-evaluation](skills/tidy-evaluation)
 Programming patterns for data-masked functions in the tidyverse using `{{}}` and managing variable ambiguity.
