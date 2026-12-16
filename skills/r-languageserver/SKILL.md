@@ -174,16 +174,15 @@ When `goToDefinition` resolves to an external package (CRAN, tidyverse, etc.), t
 
 This is extracted source code from the installed package. The content is readable and accurate but the path is ephemeral.
 
-### Diagnostics: Correctness-Only by Design
+### Diagnostics
 
 Editing or accessing R files makes the languageserver publish lintr diagnostics, which appear in tool output as `<new-diagnostics>` blocks. This cannot be explicitly requested—diagnostics arrive as a push channel after edits and indexing.
 
-When the project has no `.lintr`/`.lintr.R` of its own, the plugin applies a **correctness-only lint profile**: syntax errors plus linters that catch real bugs (`missing_package_linter`, `equals_na_linter`, `missing_argument_linter`, `T_and_F_symbol_linter`, and similar). Take every diagnostic you receive seriously.
+When the project has no `.lintr`/`.lintr.R` of its own, the plugin applies a short list of linters: syntax errors, plus `missing_package_linter`, `equals_na_linter`, `missing_argument_linter`, `T_and_F_symbol_linter`, and a few others. Check each diagnostic you receive.
 
-What you will NOT see:
-- **No style lints** (line length, spacing, indentation, implicit integers). Formatting is automatic (see below). Never spend edits on it.
-- **No "undefined variable" reports.** lintr cannot tell a data-masked column from a typo, so these are dropped. Check variable names yourself.
-- **"Undefined function" reports only inside an installed package.** In scripts, pipelines, and packages that are not installed, lintr cannot see functions defined in other files, so silence there does not mean a function exists. Use `goToDefinition` when unsure.
+Two things are left for you to handle:
+- **Names.** Undefined variables and functions, and unused variables, are not reported. Check names yourself, using `goToDefinition` when unsure.
+- **Style.** Line length, spacing, and indentation are not reported. Formatting is automatic (see below), so never spend edits on it.
 
 If the project ships its own `.lintr`, that config **always wins** and you see whatever the project's CI sees, style lints included. Ignore the formatting-class ones; they are fixed when the file is formatted.
 

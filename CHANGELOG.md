@@ -27,12 +27,11 @@
   extra read in 6 of 6 runs and a failed edit in one; the deferred hook caused neither.
 - **Only files Claude edited are formatted.** The hook used to run `air format .`, which
   reformatted the whole project. `air.toml` exclusions still apply.
-- **Quieter lint profile.** `config/agent.lintr` no longer reports undefined variables,
-  which were nearly always data frame columns, and reports undefined functions only
-  inside installed packages, where lintr can resolve them. On 30 files from a real
-  project this cut diagnostics from 242 to 6. The trade-off is that a mistyped variable
-  name, or a mistyped function name in a script, is no longer reported. A project's own
-  `.lintr` still always wins.
+- **Quieter lint profile.** `config/agent.lintr` no longer runs `object_usage_linter`,
+  which mostly reported data frame columns and functions defined in other files. On 30
+  files from a real project this cut diagnostics from 242 to 1. The trade-off is that
+  mistyped names, unused variables, and calls with wrong arguments are no longer
+  reported. A project's own `.lintr` still always wins.
 - **`/r-lsp-diagnose` is now a skill** rather than a legacy command file. It is run the
   same way, and Claude does not invoke it on its own.
 - **Manifests** follow the current plugin reference. The version is set only in

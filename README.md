@@ -39,13 +39,12 @@ For full functionality, the following are required:
   on the R files it edited, and only those. The same happens before any `git` command
   Claude runs, so commits are formatted too. Never ask Claude to fix style or
   formatting.
-- **Lint diagnostics are correctness-only by default.** In a project with no
-  `.lintr`/`.lintr.R`, the language server lints with the plugin's slim profile
-  ([`config/agent.lintr`](config/agent.lintr)): missing packages, `== NA` comparisons,
-  unused variables, and similar real bugs. There is no line-length or spacing noise, and
-  no "undefined" reports for data frame columns or functions defined in another file.
-  Undefined functions are still reported inside installed packages. If your project
-  ships its own `.lintr`, it always wins, and Claude sees exactly the lints your CI sees.
+- **Only a few linters run by default.** In a project with no `.lintr`/`.lintr.R`, the
+  language server uses the plugin's short list
+  ([`config/agent.lintr`](config/agent.lintr)), which covers things like missing packages
+  and `== NA` comparisons. Style, undefined names, and unused variables are not reported.
+  If your project ships its own `.lintr`, it always wins, and Claude sees exactly the
+  lints your CI sees.
 - **Something not working?** Run `/r-lsp-diagnose`. It checks the toolchain end to
   end, including the languageserver/lintr version combination that silently disables
   `.lintr` files.

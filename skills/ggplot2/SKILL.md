@@ -184,9 +184,8 @@ theme_sub_panel(widths = unit(9, "cm"))           # total area
 Variables with `"label"` attribute auto-populate axis labels:
 
 ```r
-labelled_penguins <- penguins
-attr(labelled_penguins$bill_dep, "label") <- "Bill depth (mm)"
-ggplot(labelled_penguins, aes(bill_dep, bill_len)) + geom_point()
+attr(penguins$bill_dep, "label") <- "Bill depth (mm)"
+ggplot(penguins, aes(bill_dep, bill_len)) + geom_point()
 ```
 
 ### Dictionary Labels
