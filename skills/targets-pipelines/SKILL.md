@@ -3,8 +3,10 @@ name: targets-pipelines
 description: >
   Use when writing complex targets pipelines with branching, batching, or custom
   target factories. Symptoms: multiple similar targets, parameter sweeps, method
-  comparisons, simulation studies. Covers: static branching (tar_map/tar_combine),
-  dynamic branching (pattern argument), hybrid patterns, custom target factories,
+  comparisons, simulation studies, S7 classes or generics in a pipeline, targets
+  that don't rebuild after an S7 method edit or all rebuild after a package
+  version bump. Covers: static branching (tar_map/tar_combine), dynamic branching
+  (pattern argument), hybrid patterns, custom target factories, S7 and rebuilds,
   pipeline debugging. Does NOT cover: basic targets usage, HPC deployment,
   package development workflows (see targetopia-packages.md).
 compatibility: R>=4.3, targets>=1.9.0, tarchetypes>=0.12.0
@@ -195,6 +197,18 @@ analyze_dataset <- function(name, file_path) {
 
 See [topic-target-factories.md](topic-target-factories.md) for metaprogramming patterns and validation.
 
+## S7 Classes and Generics
+
+`targets` does not see S7 methods. Editing a method's body rebuilds nothing, so targets that
+call the generic keep their old results. Put logic that a target's value depends on in
+plain functions that branch on `S7::S7_inherits()`.
+
+Bumping the version of a package listed in `imports` rebuilds every target that uses one of
+its S7 classes.
+
+Read [topic-s7-classes.md](topic-s7-classes.md) before using S7 generics or objects in a
+pipeline, or comparing S7 objects from two stores.
+
 ## Debugging and Troubleshooting
 
 ### Validation Commands
@@ -255,11 +269,13 @@ targets::tar_branches(target_name)
 | `method = c("fn_a", "fn_b")` | Strings aren't callable | `rlang::syms(c("fn_a", "fn_b"))` |
 | Manual `lapply` + aggregation | Reinventing batching | Use `tar_rep()` or `tar_map_rep()` |
 | `tar_make()` without validation | Errors discovered late | Always `tar_manifest()` first |
+| Fitting logic in an S7 method | Edits don't rebuild targets | Use a plain function ([topic-s7-classes.md](topic-s7-classes.md)) |
 | `expand_grid()` with `syms()` inside | `syms()` doesn't expand in grid | Apply `syms()` after grid creation |
 
 ## See Also
 
 - **r-metaprogramming**: Expression manipulation for target factories
+- **s7-objects**: Defining S7 classes, generics, and methods
 - **tidy-evaluation**: Programming with data-masked functions
 - [targetopia-packages.md](targetopia-packages.md): Package development workflows
 
@@ -269,6 +285,7 @@ targets::tar_branches(target_name)
 - [topic-dynamic-branching.md](topic-dynamic-branching.md) - Full dynamic branching guide
 - [topic-hybrid-branching.md](topic-hybrid-branching.md) - Dynamic within static patterns
 - [topic-target-factories.md](topic-target-factories.md) - Custom factory functions
+- [topic-s7-classes.md](topic-s7-classes.md) - S7 and what triggers a rebuild
 - [references/tarchetypes-functions.md](references/tarchetypes-functions.md) - Function reference
 - [references/pattern-composition.md](references/pattern-composition.md) - Pattern algebra
 - [references/targets-utilities.md](references/targets-utilities.md) - Package author utilities
