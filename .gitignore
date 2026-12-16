@@ -60,5 +60,6 @@ rsconnect/
 scratch/
 /.agent-shell/
 
-# Claude Code local settings
-.claude/
+# Claude Code local files, except the project instructions
+.claude/*
+!.claude/CLAUDE.md
