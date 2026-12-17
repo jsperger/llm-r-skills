@@ -12,13 +12,28 @@ Two targets with no path between them can run in either order.
 This matters for a target with a side effect: publishing a file, moving a link, sending a
 result. If a check must pass first, the check must be an argument of that target.
 
+A dependency alone is not enough. It makes `published` wait for `validated` to **finish**,
+not to succeed: under `error = "null"` a failed check returns `NULL` and publishing goes
+ahead. So also set `error = "stop"` on the check, and have the publishing function refuse
+any check that is not `TRUE`.
+
 ```r
 # WRONG: validate_export may run after publish, or fail after it.
 targets::tar_target(validated, validate_export(export)),
 targets::tar_target(published, publish(export, dir = "out"), format = "file")
 
-# CORRECT: publish cannot start until validated has succeeded.
-targets::tar_target(validated, validate_export(export)),
+# CORRECT: publish waits for validated, and writes nothing unless it passed.
+# validate_export() returns TRUE or throws an error.
+publish <- function(export, checks, dir) {
+  if (!all(vapply(checks, isTRUE, logical(1)))) {
+    stop("Not publishing: a check did not pass.")
+  }
+  path <- file.path(dir, "export.csv")
+  write.csv(export, path, row.names = FALSE)
+  path
+}
+
+targets::tar_target(validated, validate_export(export), error = "stop"),
 targets::tar_target(
   published,
   publish(export, checks = list(validated), dir = "out"),
@@ -26,11 +41,9 @@ targets::tar_target(
 )
 ```
 
-`publish()` does not use `checks`. Say so in a comment, or the next reader deletes it as
-dead code.
-
 Inside the side-effect function, order the steps so a failure leaves the old state:
-write to a new place, check it, and only then switch what readers see. Clean up last.
+refuse failed checks, write to a new place, check it, and only then switch what readers
+see. Clean up last.
 
 ## Files
 

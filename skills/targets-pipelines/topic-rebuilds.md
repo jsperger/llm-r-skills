@@ -65,7 +65,7 @@ What a label edit does to the fit:
 | A target with only the fields it uses | Skipped, but `tar_outdated()` lists it |
 | A data column that carries the label as an attribute | Reruns: selecting the column keeps the attribute |
 | The same column with the attribute removed in an upstream target | Skipped, but `tar_outdated()` lists it |
-| A pattern over a value that contains the label | Reruns **with a new seed**, so random results change |
+| A pattern whose slices contain the label | Each branch whose slice changed reruns **with a new seed**, so its random results change |
 
 - To keep label edits out of `tar_outdated()` too, store the labels in their own file with
   their own `format = "file"` target that no model depends on.
@@ -77,13 +77,20 @@ What a label edit does to the fit:
 Each target's random seed comes from its **name**. Renaming a target gives it a new seed,
 so a stochastic result changes even though no code did.
 
-Dynamic branch names are hashes of what the branch maps over. Renaming, or changing, the
-upstream target renames every branch, so every branch gets a new seed and reruns.
+A dynamic branch's name is a hash of the upstream target's name and the content of the
+slice it maps over. So two changes act differently:
+
+- **Renaming the upstream target** renames every branch. Every branch gets a new seed and
+  reruns.
+- **Changing some of its values** renames only the branches whose slices changed. The others
+  keep their names, seeds and stored results, even if their position moved.
 
 ```r
 # Before: tar_target(p, 1:2), tar_target(b, p + runif(1), pattern = map(p))
 # After:  the upstream is renamed to q, nothing else changes
 #   -> both branches of b have new names, new seeds, and new values
+# After:  p becomes c(1L, 3L)
+#   -> the branch for 1 is skipped; the branch for 3 is new
 ```
 
 Rules:
@@ -91,41 +98,54 @@ Rules:
 - Do not rename a target, or the upstream of a pattern, as a "pure refactor" of a pipeline
   with stochastic fits. Say that results will move, and why.
 - Never write "all numbers unchanged" as the acceptance test of a rename.
-- A setting embedded in the value a pattern maps over reseeds every branch when it changes.
-  Map over the narrowest stable target you can.
+- A setting stored in every slice (a constant column, a config inside each list element)
+  reseeds every branch when it changes. Map over the narrowest stable target you can.
 
-## Prove a Refactor Changes Nothing: Compare Manifests
+## Prove a Refactor Rebuilds Nothing
 
-To claim that a refactor of factories or pipeline scripts rebuilds nothing, compare the
-definitions before and after. Do not compare by eye.
+The proof is `tar_outdated()` on a built store. Comparing manifests shows *which definition*
+changed, but it cannot prove that nothing rebuilds.
+
+1. On the old code, with the store built, run `tar_outdated()`. It should be empty. If not,
+   save the list: those targets were outdated before the refactor.
+2. On the new code and the same store, run it again. Only targets on the saved list may
+   appear. A target with `tar_cue("always")` is listed every time with everything downstream
+   of it, so this check says nothing about those targets.
+3. Compare the manifests, to find removed targets and to explain anything new on the list.
+
+If there is no built store, say that the definitions match and that the rebuild was not
+checked.
 
 ```r
 # On the old code (for example on the base branch):
-saveRDS(targets::tar_manifest(fields = NULL), "/tmp/manifest_before.rds")
+saveRDS(
+  targets::tar_manifest(fields = NULL, drop_missing = FALSE),
+  "/tmp/manifest_before.rds"
+)
 
 # On the new code:
 before <- readRDS("/tmp/manifest_before.rds")
-after <- targets::tar_manifest(fields = NULL)
+after <- targets::tar_manifest(fields = NULL, drop_missing = FALSE)
 
 setdiff(before$name, after$name)   # targets removed or renamed
 setdiff(after$name, before$name)   # targets added or renamed
 shared <- intersect(before$name, after$name)
 b <- before[match(shared, before$name), ]
 a <- after[match(shared, after$name), ]
-fields <- c("command", "pattern", "format", "iteration", "packages")
-# `pattern` is absent when no target branches.
-for (field in intersect(fields, intersect(names(b), names(a)))) {
+for (field in names(b)) {
   changed <- shared[!mapply(identical, b[[field]], a[[field]])]
   if (length(changed) > 0L) cat(field, "changed for:", changed, "\n")
 }
 ```
 
-No output means every target has the same name, command, pattern and settings, so nothing
-rebuilds because of the refactor. This reads definitions only and builds nothing. If the
-project has several pipelines (`_targets.yaml`), run it for each one.
+Compare every field. A short list misses changes such as `tar_cue("always")`, which reruns
+the target every time. `drop_missing = FALSE` keeps columns that are empty for all targets,
+so both manifests have the same columns. Some fields, such as `description`, can change
+without a rebuild.
 
-`tar_manifest()` does not show edits inside functions. For those, use `tar_outdated()` on a
-built store.
+The manifest does not show edits inside functions, or `tar_option_set(seed = )`, which
+outdates every target. `tar_outdated()` shows both. Neither step builds anything. If the
+project has several pipelines (`_targets.yaml`), do this for each one.
 
 ## `packages =` on One Target Replaces the Global List
 

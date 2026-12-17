@@ -34,16 +34,18 @@ Each rule was checked on targets 1.12.1. The topic file gives the evidence and e
    dynamic branch names come from what they map over. Renaming a target, or the upstream of
    a pattern, changes stochastic results. Never promise "numbers unchanged" after a rename.
    → [topic-rebuilds.md](topic-rebuilds.md)
-3. **Prove "nothing rebuilds" by comparing `tar_manifest()` before and after**, field by
-   field. Do not compare by eye. → [topic-rebuilds.md](topic-rebuilds.md)
+3. **Prove "nothing rebuilds" with `tar_outdated()` on a built store.** Comparing every
+   field of `tar_manifest()` before and after shows which definitions changed, but it misses
+   edits inside functions and some global options. → [topic-rebuilds.md](topic-rebuilds.md)
 4. **Three kinds of edit rebuild nothing:** a function called as `pkg::fn()` in a command,
    a file read by a literal path with no `format = "file"` target, and an S7 method. Call
    your own functions by bare name, give every input file a file target, and keep logic out
    of S7 methods. → [topic-rebuilds.md](topic-rebuilds.md),
    [topic-s7-classes.md](topic-s7-classes.md)
-5. **Order comes from dependencies only.** A target that publishes or writes something
-   takes every check that must pass first as an argument, even if it does not use the
-   value. → [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md)
+5. **Order comes from dependencies only, and a dependency can fail.** A target that
+   publishes something takes every check that must pass first as an argument. Set
+   `error = "stop"` on those checks, and have the publishing function refuse any that did
+   not return `TRUE`. → [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md)
 6. **`tar_make()` can return normally with failed targets** (`error = "null"` or
    `"continue"`). After it, check `targets::tar_errored()`. Do not scan `tar_meta()$error`:
    it keeps the errors of targets the pipeline no longer defines.
@@ -266,8 +268,8 @@ analyze_dataset("trial_a", "data/trial_a.csv")
   `rlang::inject()` tricks. Strings compose. Add a symbol-taking wrapper only for end users,
   as tarchetypes does (`tar_map_rep()` / `tar_map_rep_raw()`).
 - **The emitted commands are the factory's output.** Editing a factory rebuilds a target
-  only if the command, pattern or settings it emits change. Check with the manifest
-  comparison in [topic-rebuilds.md](topic-rebuilds.md).
+  only if the command, pattern or settings it emits change. Check with
+  `tar_outdated()` and the manifest comparison in [topic-rebuilds.md](topic-rebuilds.md).
 - **`!!` inside `tar_target()` is evaluated in the pipeline's environment, not in the
   function that calls it.** In a function, `tar_target(x, !!local_value)` looks for
   `local_value` among the globals. Use `tar_target_raw()` with `substitute()` or
@@ -364,7 +366,7 @@ targets::tar_branches(target_name)
 | One `metadata` or `config` target passed to every model | A label edit refits everything | Pass a target with only the fields the model uses |
 | Path typed into a command | File edits rebuild nothing | `format = "file"` target for the path |
 | `packages = "x"` on one target | Replaces the global list; engines missing on workers | Leave unset, or repeat the full list |
-| Check and publish as unrelated targets | Publish can run before the check fails | Pass the check to the publishing target |
+| Check and publish as unrelated targets | Publish can run before the check fails | Pass the check to the publishing target, which refuses it unless `TRUE` |
 | `!!local` in `tar_target()` inside a function | Looked up among globals | `tar_target_raw()` + `substitute()` |
 | `tar_make(names = matches("typo"))` | Builds nothing, no error | Check the pattern against `tar_manifest()$name` |
 | Fitting logic in an S7 method | Edits don't rebuild targets | Use a plain function ([topic-s7-classes.md](topic-s7-classes.md)) |
@@ -383,7 +385,7 @@ targets::tar_branches(target_name)
 - [topic-dynamic-branching.md](topic-dynamic-branching.md) - Full dynamic branching guide
 - [topic-hybrid-branching.md](topic-hybrid-branching.md) - Dynamic within static patterns
 - [topic-target-factories.md](topic-target-factories.md) - Custom factory functions
-- [topic-rebuilds.md](topic-rebuilds.md) - What a change rebuilds, renames and seeds, comparing manifests
+- [topic-rebuilds.md](topic-rebuilds.md) - What a change rebuilds, renames and seeds, proving a refactor rebuilds nothing
 - [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md) - File and publishing targets, failed targets, what each check proves
 - [topic-s7-classes.md](topic-s7-classes.md) - S7 and what triggers a rebuild
 - [references/tarchetypes-functions.md](references/tarchetypes-functions.md) - Function reference
