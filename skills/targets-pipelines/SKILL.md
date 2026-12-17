@@ -54,6 +54,10 @@ Each rule was checked on targets 1.12.1. The topic file gives the evidence and e
 8. **Target definitions are thin wiring.** Put logic in plain functions and test those.
    Do not write tests that a target exists, has a certain name, or has a certain command
    text; they break on every harmless refactor and catch nothing.
+9. **Keep descriptive metadata out of the inputs to expensive targets.** Labels, units and
+   display settings change often and affect no fit. Pass models a target that holds only
+   the fields they use, and join labels in at the reporting step.
+   → [topic-rebuilds.md](topic-rebuilds.md)
 
 ## Creating Many Targets
 
@@ -357,6 +361,7 @@ targets::tar_branches(target_name)
 | Scanning `tar_meta()$error` | Retired targets' old errors reappear | Use `tar_errored()` |
 | Renaming a target "with no other change" | New seed, new branch names, results move | Keep the name, or say results will move |
 | `own_pkg::fn()` in a command | Edits to `fn()` rebuild nothing | Call it by bare name |
+| One `metadata` or `config` target passed to every model | A label edit refits everything | Pass a target with only the fields the model uses |
 | Path typed into a command | File edits rebuild nothing | `format = "file"` target for the path |
 | `packages = "x"` on one target | Replaces the global list; engines missing on workers | Leave unset, or repeat the full list |
 | Check and publish as unrelated targets | Publish can run before the check fails | Pass the check to the publishing target |

@@ -13,12 +13,13 @@ Everything below was checked on toy pipelines with targets 1.12.1.
 | Edit the command text of a target | The target reruns |
 | Rename a target | It is a new target: it reruns, and so does everything that reads it |
 | A target reruns but returns the same value | Its downstream targets are **skipped** |
+| Add an upstream to a pattern's `map()` | Every branch gets a new name and reruns, and so does a target that reads the whole pattern, **even if every value is the same** |
 | Edit a file read through a `format = "file"` target | That target reruns, then what reads it |
 | Edit a file a command reads by a literal path, with no file target | **Nothing reruns** |
 | Edit a function called as `pkg::fn()` in a command | **Nothing reruns** from that call |
 | Edit an S7 method | **Nothing reruns** ([topic-s7-classes.md](topic-s7-classes.md)) |
 
-The rows in bold are how a pipeline silently keeps old results. Give every input file a
+The **Nothing reruns** rows are how a pipeline silently keeps old results. Give every input file a
 `format = "file"` target, and call your own functions by bare name.
 
 ## `tar_outdated()` Lists More Than Will Rebuild
@@ -37,6 +38,39 @@ targets::tar_make()
 
 So report two separate things: what *may* rebuild (`tar_outdated()`), and what *did*
 (`tar_progress()` after the run). Never promise "only X reruns" from `tar_outdated()` alone.
+
+## Keep Descriptive Metadata Away From Expensive Targets
+
+A target near the start of the pipeline reaches almost everything. If it holds both what
+the models use (variable names, roles, types) and what only reports use (labels, units,
+descriptions), then fixing a typo in a label refits every model.
+
+```r
+# Every fit depends on the labels
+targets::tar_target(variables, read_variables(variables_file)),
+targets::tar_target(fit, fit_model(data, variables))
+
+# Fits depend only on the fields they use
+targets::tar_target(variables, read_variables(variables_file)),
+targets::tar_target(roles, variables[, c("variable", "role")]),
+targets::tar_target(fit, fit_model(data, roles)),
+targets::tar_target(results_table, label_results(fit, variables))
+```
+
+What a label edit does to the fit:
+
+| The fit reads | Result |
+|---------------|--------|
+| The whole metadata table | Reruns |
+| A target with only the fields it uses | Skipped, but `tar_outdated()` lists it |
+| A data column that carries the label as an attribute | Reruns: selecting the column keeps the attribute |
+| The same column with the attribute removed in an upstream target | Skipped, but `tar_outdated()` lists it |
+| A pattern over a value that contains the label | Reruns **with a new seed**, so random results change |
+
+- To keep label edits out of `tar_outdated()` too, store the labels in their own file with
+  their own `format = "file"` target that no model depends on.
+- Split by what changes separately, such as structure and labels. Do not make one target
+  per field.
 
 ## A Rename Changes Random Results
 
