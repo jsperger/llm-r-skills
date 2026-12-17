@@ -9,6 +9,37 @@ A target factory is a function that accepts simple inputs and returns a list of 
 - **Consistent configuration**: Enforce format, storage, and deployment settings
 - **Package distribution**: Share patterns via R packages
 
+## Names: Strings or Symbols
+
+Decide first who calls the factory.
+
+| Caller | Take names as | Why |
+|--------|---------------|-----|
+| Other factories, or code that builds names with `paste0()` | **Strings** | A caller can pass a computed name directly |
+| A person writing `_targets.R` by hand | Symbols are a convenience | `my_factory(analysis)` reads like `tar_target(analysis, ...)` |
+
+A factory that captures a symbol with `substitute(name)` sees the *caller's variable name*,
+not its value, when another function calls it:
+
+```r
+wrapper <- function(prefix) {
+  my_factory(name = paste0(prefix, "_fit"))  # substitute() sees the paste0() call
+}
+```
+
+The wrapper then needs `eval()` or `rlang::inject()` to get through. Avoid that: write the
+string version first. If you also want the symbol form for people, add a thin wrapper that
+deparses the symbol and calls the string version, the way tarchetypes pairs
+`tar_map_rep()` with `tar_map_rep_raw()`.
+
+The examples below capture a symbol because they show the user-facing form. Inside a
+package of factories that call each other, use strings throughout.
+
+If a factory checks something in the caller's environment (for example that a function
+named in a setting exists), take that environment as an argument with the default
+`env = parent.frame()`, and have wrapping factories pass their own caller's on. Otherwise
+the check runs against the wrapper's frame.
+
 ## Core Pattern
 
 ```r

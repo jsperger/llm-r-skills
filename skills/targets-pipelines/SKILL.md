@@ -1,22 +1,66 @@
 ---
 name: targets-pipelines
 description: >
-  Use when writing complex targets pipelines with branching, batching, or custom
-  target factories. Symptoms: multiple similar targets, parameter sweeps, method
-  comparisons, simulation studies, S7 classes or generics in a pipeline, targets
-  that don't rebuild after an S7 method edit or all rebuild after a package
-  version bump. Covers: static branching (tar_map/tar_combine), dynamic branching
-  (pattern argument), hybrid patterns, custom target factories, S7 and rebuilds,
-  pipeline debugging. Does NOT cover: basic targets usage, HPC deployment,
-  package development workflows (see targetopia-packages.md).
+  Use when writing, changing or debugging a targets pipeline beyond the basics:
+  branching, batching, custom target factories, refactoring without unwanted
+  rebuilds, targets that write files, and reading failures. Symptoms: multiple
+  similar targets, parameter sweeps, method comparisons, simulation studies;
+  "will this change rebuild everything?"; results that moved after a rename;
+  targets that don't rebuild after an edit (S7 method, pkg::fn(), an untracked
+  file) or all rebuild after a package version bump; tar_make() "succeeds" with
+  failed targets; old errors that keep reappearing. Covers: static branching
+  (tar_map/tar_combine), dynamic branching (pattern argument), hybrid patterns,
+  custom target factories, what triggers a rebuild, side effects and failures,
+  S7 and rebuilds, pipeline debugging. Does NOT cover: basic targets usage, HPC
+  deployment, package development workflows (see targetopia-packages.md).
 compatibility: R>=4.3, targets>=1.9.0, tarchetypes>=0.12.0
 ---
 
 # Complex targets Pipelines
 
-Branching creates multiple targets from a single definition. Choose your approach based on when iterations are known and what naming you need.
+This skill has two parts. **Rules** that keep a pipeline from silently reusing old results
+or hiding a failure: read them before changing any pipeline. **Branching and factories**:
+how to create many targets from one definition.
 
-## Quick Reference
+## Rules to Follow Every Time
+
+Each rule was checked on targets 1.12.1. The topic file gives the evidence and examples.
+
+1. **Look at what will rebuild before a long run.** Run `targets::tar_outdated()` and read
+   the list. It lists everything downstream of a change, even targets that will be skipped
+   because their input comes back identical, so report "may rebuild" and "did rebuild"
+   separately. → [topic-rebuilds.md](topic-rebuilds.md)
+2. **A rename is not a pure refactor.** A target's random seed comes from its name, and
+   dynamic branch names come from what they map over. Renaming a target, or the upstream of
+   a pattern, changes stochastic results. Never promise "numbers unchanged" after a rename.
+   → [topic-rebuilds.md](topic-rebuilds.md)
+3. **Prove "nothing rebuilds" by comparing `tar_manifest()` before and after**, field by
+   field. Do not compare by eye. → [topic-rebuilds.md](topic-rebuilds.md)
+4. **Three kinds of edit rebuild nothing:** a function called as `pkg::fn()` in a command,
+   a file read by a literal path with no `format = "file"` target, and an S7 method. Call
+   your own functions by bare name, give every input file a file target, and keep logic out
+   of S7 methods. → [topic-rebuilds.md](topic-rebuilds.md),
+   [topic-s7-classes.md](topic-s7-classes.md)
+5. **Order comes from dependencies only.** A target that publishes or writes something
+   takes every check that must pass first as an argument, even if it does not use the
+   value. → [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md)
+6. **`tar_make()` can return normally with failed targets** (`error = "null"` or
+   `"continue"`). After it, check `targets::tar_errored()`. Do not scan `tar_meta()$error`:
+   it keeps the errors of targets the pipeline no longer defines.
+   → [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md)
+7. **Validation is not execution.** `tar_validate()` and `tar_manifest()` pass on a command
+   that reads a name that does not exist. Say which check you ran; only a build shows that
+   the pieces connect. → [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md)
+8. **Target definitions are thin wiring.** Put logic in plain functions and test those.
+   Do not write tests that a target exists, has a certain name, or has a certain command
+   text; they break on every harmless refactor and catch nothing.
+
+## Creating Many Targets
+
+Branching creates multiple targets from a single definition. Choose your approach based on
+when iterations are known and what naming you need.
+
+### Quick Reference
 
 | Task | Approach | Key Function/Pattern |
 |------|----------|---------------------|
@@ -29,7 +73,7 @@ Branching creates multiple targets from a single definition. Choose your approac
 | Branch over row groups | Dynamic | `tarchetypes::tar_group_by()` |
 | Reusable multi-target pattern | Factory | Custom function + `tar_target_raw()` |
 
-## Decision Tree
+### Decision Tree
 
 ```
 Need multiple similar targets?
@@ -63,7 +107,7 @@ Encapsulating a reusable multi-target pattern?
       → topic-target-factories.md
 ```
 
-## Approach Comparison
+### Approach Comparison
 
 | Aspect | Static | Dynamic | Hybrid |
 |--------|--------|---------|--------|
@@ -150,6 +194,11 @@ list(
 )
 ```
 
+**Branch names are hashes, and they leak.** Reading a whole `iteration = "list"` target
+gives a list named by branch hash (`analysis_eaadb1c9...`), not by position or by the value
+mapped over. `purrr::imap()` over it yields hashes. Use `unname()` and pair results with
+their inputs through `purrr::map2()`, or return the input's label inside each branch's value.
+
 See [topic-dynamic-branching.md](topic-dynamic-branching.md) for iteration modes, row grouping, and batching.
 
 ## Hybrid Patterns Overview
@@ -177,23 +226,51 @@ See [topic-hybrid-branching.md](topic-hybrid-branching.md) for complete patterns
 
 ## Target Factories Overview
 
-A target factory is a function that returns pre-configured target objects:
+A target factory is a function that returns pre-configured target objects. Build them with
+`tar_target_raw()`: names are strings, commands are quoted expressions.
 
 ```r
+#' @param name String. Base name for the generated targets.
+#' @param file_path String. Path to the input file.
 #' @export
 analyze_dataset <- function(name, file_path) {
-  name <- targets::tar_deparse_language(substitute(name))
+  checkmate::assert_string(name, min.chars = 1L)
+  checkmate::assert_string(file_path, min.chars = 1L)
+  name_file <- paste0(name, "_file")
   name_data <- paste0(name, "_data")
-  sym_data <- as.symbol(name_data)
-
-  command <- substitute(analyze(data), env = list(data = sym_data))
 
   list(
-    targets::tar_target_raw(name_data, substitute(load_csv(file_path))),
-    targets::tar_target_raw(name, command)
+    targets::tar_target_raw(name_file, file_path, format = "file"),
+    targets::tar_target_raw(
+      name_data,
+      substitute(load_csv(FILE), env = list(FILE = as.symbol(name_file)))
+    ),
+    targets::tar_target_raw(
+      name,
+      substitute(analyze(DATA), env = list(DATA = as.symbol(name_data)))
+    )
   )
 }
+
+analyze_dataset("trial_a", "data/trial_a.csv")
+# Creates: trial_a_file, trial_a_data, trial_a
 ```
+
+**Key points:**
+- **Take target names as strings.** A factory that captures bare symbols with
+  `substitute()` cannot be called from another factory without `eval()` or
+  `rlang::inject()` tricks. Strings compose. Add a symbol-taking wrapper only for end users,
+  as tarchetypes does (`tar_map_rep()` / `tar_map_rep_raw()`).
+- **The emitted commands are the factory's output.** Editing a factory rebuilds a target
+  only if the command, pattern or settings it emits change. Check with the manifest
+  comparison in [topic-rebuilds.md](topic-rebuilds.md).
+- **`!!` inside `tar_target()` is evaluated in the pipeline's environment, not in the
+  function that calls it.** In a function, `tar_target(x, !!local_value)` looks for
+  `local_value` among the globals. Use `tar_target_raw()` with `substitute()` or
+  `rlang::expr()` to inject a local value.
+- **One factory, not two copies.** If the same chain of targets is written by hand in one
+  place and built by a factory in another, the two drift. Build both with the factory. If
+  that renames targets, results move (rule 2): say so.
 
 See [topic-target-factories.md](topic-target-factories.md) for metaprogramming patterns and validation.
 
@@ -243,9 +320,11 @@ targets::tar_pattern(
 ### Identifying Failed Branches
 
 ```r
-# Check which targets have errors
-targets::tar_meta() |>
-  dplyr::filter(error != "")
+# Which targets failed in the latest tar_make(), and why
+failed <- targets::tar_errored()
+targets::tar_meta(names = tidyselect::any_of(failed), fields = "error")
+# Not tar_meta() filtered on `error`: it also returns targets the pipeline
+# no longer defines.
 
 # Read specific branch by index
 targets::tar_read(target_name, branches = 1)
@@ -256,10 +335,15 @@ targets::tar_branches(target_name)
 
 ### Debugging Strategies
 
-1. **Start with `tar_manifest()`** - verify target count and commands before running
+1. **Start with `tar_manifest()`** - verify target count and commands before running. It
+   does not show that the commands can run
 2. **Test with subset** - use `pattern = head(x, n = 3)` for initial runs
 3. **Include provenance** - add parameter values to branch outputs for traceability
 4. **Check upstream first** - use `tar_read()` on dependencies before investigating branching
+5. **Find the first failure** - with `error = "null"` or `"continue"` one failed target
+   makes its downstream targets fail or return `NULL`. Fix the root, do not count errors
+6. **Read the store, not the source** - `tar_read()` shows what a target actually holds.
+   The code you are reading may not be the code that built it
 
 ## Common Mistakes
 
@@ -268,7 +352,16 @@ targets::tar_branches(target_name)
 | `pattern = map(settings$col)` | Can't reference external objects | Create upstream target |
 | `method = c("fn_a", "fn_b")` | Strings aren't callable | `rlang::syms(c("fn_a", "fn_b"))` |
 | Manual `lapply` + aggregation | Reinventing batching | Use `tar_rep()` or `tar_map_rep()` |
-| `tar_make()` without validation | Errors discovered late | Always `tar_manifest()` first |
+| `tar_make()` without validation | Errors discovered late | `tar_manifest()` first, then `tar_outdated()` |
+| Trusting `tar_make()`'s exit under `error = "null"` | Failed targets pass unnoticed | Check `tar_errored()` after it |
+| Scanning `tar_meta()$error` | Retired targets' old errors reappear | Use `tar_errored()` |
+| Renaming a target "with no other change" | New seed, new branch names, results move | Keep the name, or say results will move |
+| `own_pkg::fn()` in a command | Edits to `fn()` rebuild nothing | Call it by bare name |
+| Path typed into a command | File edits rebuild nothing | `format = "file"` target for the path |
+| `packages = "x"` on one target | Replaces the global list; engines missing on workers | Leave unset, or repeat the full list |
+| Check and publish as unrelated targets | Publish can run before the check fails | Pass the check to the publishing target |
+| `!!local` in `tar_target()` inside a function | Looked up among globals | `tar_target_raw()` + `substitute()` |
+| `tar_make(names = matches("typo"))` | Builds nothing, no error | Check the pattern against `tar_manifest()$name` |
 | Fitting logic in an S7 method | Edits don't rebuild targets | Use a plain function ([topic-s7-classes.md](topic-s7-classes.md)) |
 | `expand_grid()` with `syms()` inside | `syms()` doesn't expand in grid | Apply `syms()` after grid creation |
 
@@ -285,6 +378,8 @@ targets::tar_branches(target_name)
 - [topic-dynamic-branching.md](topic-dynamic-branching.md) - Full dynamic branching guide
 - [topic-hybrid-branching.md](topic-hybrid-branching.md) - Dynamic within static patterns
 - [topic-target-factories.md](topic-target-factories.md) - Custom factory functions
+- [topic-rebuilds.md](topic-rebuilds.md) - What a change rebuilds, renames and seeds, comparing manifests
+- [topic-side-effects-and-failures.md](topic-side-effects-and-failures.md) - File and publishing targets, failed targets, what each check proves
 - [topic-s7-classes.md](topic-s7-classes.md) - S7 and what triggers a rebuild
 - [references/tarchetypes-functions.md](references/tarchetypes-functions.md) - Function reference
 - [references/pattern-composition.md](references/pattern-composition.md) - Pattern algebra

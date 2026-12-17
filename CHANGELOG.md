@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## [0.7.0]
+
+### Changed
+
+- `targets-pipelines`: now opens with eight rules that keep a pipeline from silently
+  reusing old results or hiding a failure, each checked on targets 1.12.1. Two new topic
+  files: what a change rebuilds (renames and seeds, `tar_outdated()` against what reruns,
+  comparing `tar_manifest()` before and after a refactor) and side effects and failures
+  (file and publishing targets, `tar_errored()` under `error = "null"`, what each check
+  proves). Target factories are shown taking names as strings. The advice to find failures
+  by filtering `tar_meta()` on `error` is replaced: it also returns targets the pipeline no
+  longer defines.
+
 ## [0.6.0]
 
 ### Added

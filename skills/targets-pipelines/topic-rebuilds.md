@@ -1,0 +1,114 @@
+# What a Change Rebuilds
+
+`targets` reruns a target when its command, its upstream values, or the code it tracks
+changed. Refactoring a pipeline is safe only if you know which of those you touched.
+Everything below was checked on toy pipelines with targets 1.12.1.
+
+## What Triggers a Rebuild
+
+| Change | Result |
+|--------|--------|
+| Edit the body of a function a command calls | The target reruns |
+| Edit only comments or spacing in that function | Nothing reruns |
+| Edit the command text of a target | The target reruns |
+| Rename a target | It is a new target: it reruns, and so does everything that reads it |
+| A target reruns but returns the same value | Its downstream targets are **skipped** |
+| Edit a file read through a `format = "file"` target | That target reruns, then what reads it |
+| Edit a file a command reads by a literal path, with no file target | **Nothing reruns** |
+| Edit a function called as `pkg::fn()` in a command | **Nothing reruns** from that call |
+| Edit an S7 method | **Nothing reruns** ([topic-s7-classes.md](topic-s7-classes.md)) |
+
+The rows in bold are how a pipeline silently keeps old results. Give every input file a
+`format = "file"` target, and call your own functions by bare name.
+
+## `tar_outdated()` Lists More Than Will Rebuild
+
+`tar_outdated()` lists a changed target **and everything downstream of it**. It cannot know
+yet whether the changed target will return the same value. After `tar_make()`, downstream
+targets whose inputs came back identical are skipped.
+
+```r
+# f() edited from `x + 2` to `5 - 2`: same value for a(), different code.
+targets::tar_outdated()
+#> "a" "b"          both listed
+targets::tar_make()
+#> a completed, b skipped
+```
+
+So report two separate things: what *may* rebuild (`tar_outdated()`), and what *did*
+(`tar_progress()` after the run). Never promise "only X reruns" from `tar_outdated()` alone.
+
+## A Rename Changes Random Results
+
+Each target's random seed comes from its **name**. Renaming a target gives it a new seed,
+so a stochastic result changes even though no code did.
+
+Dynamic branch names are hashes of what the branch maps over. Renaming, or changing, the
+upstream target renames every branch, so every branch gets a new seed and reruns.
+
+```r
+# Before: tar_target(p, 1:2), tar_target(b, p + runif(1), pattern = map(p))
+# After:  the upstream is renamed to q, nothing else changes
+#   -> both branches of b have new names, new seeds, and new values
+```
+
+Rules:
+
+- Do not rename a target, or the upstream of a pattern, as a "pure refactor" of a pipeline
+  with stochastic fits. Say that results will move, and why.
+- Never write "all numbers unchanged" as the acceptance test of a rename.
+- A setting embedded in the value a pattern maps over reseeds every branch when it changes.
+  Map over the narrowest stable target you can.
+
+## Prove a Refactor Changes Nothing: Compare Manifests
+
+To claim that a refactor of factories or pipeline scripts rebuilds nothing, compare the
+definitions before and after. Do not compare by eye.
+
+```r
+# On the old code (for example on the base branch):
+saveRDS(targets::tar_manifest(fields = NULL), "/tmp/manifest_before.rds")
+
+# On the new code:
+before <- readRDS("/tmp/manifest_before.rds")
+after <- targets::tar_manifest(fields = NULL)
+
+setdiff(before$name, after$name)   # targets removed or renamed
+setdiff(after$name, before$name)   # targets added or renamed
+shared <- intersect(before$name, after$name)
+b <- before[match(shared, before$name), ]
+a <- after[match(shared, after$name), ]
+fields <- c("command", "pattern", "format", "iteration", "packages")
+# `pattern` is absent when no target branches.
+for (field in intersect(fields, intersect(names(b), names(a)))) {
+  changed <- shared[!mapply(identical, b[[field]], a[[field]])]
+  if (length(changed) > 0L) cat(field, "changed for:", changed, "\n")
+}
+```
+
+No output means every target has the same name, command, pattern and settings, so nothing
+rebuilds because of the refactor. This reads definitions only and builds nothing. If the
+project has several pipelines (`_targets.yaml`), run it for each one.
+
+`tar_manifest()` does not show edits inside functions. For those, use `tar_outdated()` on a
+built store.
+
+## `packages =` on One Target Replaces the Global List
+
+```r
+targets::tar_option_set(packages = c("dplyr", "parsnip", "bonsai"))
+targets::tar_target(fit, fit_model(data), packages = "parsnip")
+# fit's workers load parsnip only. dplyr and bonsai are NOT loaded for it.
+```
+
+The argument does not add to the global list. A model engine that needs an extension
+package then fails only on a worker, far from the cause. Leave `packages` unset on a target
+unless you repeat the whole list.
+
+## Before a Long Run
+
+1. `targets::tar_outdated()`: read the list. Is its size what you expect?
+2. If a change you thought was small lists every model fit, stop and find out why before
+   running. Usual causes: an edited shared function, a renamed target, a setting that
+   reaches every branch.
+3. State the expected rebuild in your report, separately from what actually reran.
