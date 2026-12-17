@@ -326,11 +326,11 @@ targets::tar_pattern(
 ### Identifying Failed Branches
 
 ```r
-# Which targets failed in the latest tar_make(), and why
+# Character vector of which targets failed in the latest tar_make()
 failed <- targets::tar_errored()
+
+# tar_meta() filtered on `error` alone also returns targets the pipeline no longer defines. 
 targets::tar_meta(names = tidyselect::any_of(failed), fields = "error")
-# Not tar_meta() filtered on `error`: it also returns targets the pipeline
-# no longer defines.
 
 # Read specific branch by index
 targets::tar_read(target_name, branches = 1)
