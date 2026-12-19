@@ -49,6 +49,13 @@ For full functionality, the following are required:
   end, including the languageserver/lintr version combination that silently disables
   `.lintr` files.
 
+## Report strange LLM behavior
+
+Seen an LLM do something odd or wrong while writing R code?
+[Report it](https://github.com/jsperger/llm-r-skills/issues/new?template=llm-behavior.yml),
+even if you weren't using this plugin or don't have a fix in mind. See
+[issue #7](https://github.com/jsperger/llm-r-skills/issues/7) for an example.
+
 ## Skills
 
 ### [designing-tidy-r-functions](skills/designing-tidy-r-functions)
