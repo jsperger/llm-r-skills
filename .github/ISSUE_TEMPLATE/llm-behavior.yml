@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports are welcome from any model or tool, whether or not you were using r-skills. You don't need to suggest a fix.
+        Reports are welcome from any model or harness, whether or not you were using r-skills. You don't need to suggest a fix.
 
         Issues are public. Please remove private code, data and credentials.
   - type: textarea
@@ -33,13 +33,26 @@ body:
   - type: input
     id: model
     attributes:
-      label: Model and tool
-      placeholder: Claude Opus 5.5 in Claude Code
+      label: Model
+      placeholder: Claude Opus 5.5
+  - type: input
+    id: harness
+    attributes:
+      label: Harness
+      description: What application or coding agent were you using?
+      placeholder: Claude Code, Codex CLI, Cursor
   - type: dropdown
     id: plugin
     attributes:
-      label: Was r-skills installed?
+      label: Was r-skills enabled for this session?
       options:
         - "Yes"
         - "No"
         - Not sure
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: I understand this issue will be public and have reviewed my submission to remove anything I don't want to share publicly.
+          required: true
